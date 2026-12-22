@@ -114,7 +114,7 @@ dialog::backdrop{background:#10201c80}
 /* ===== 설정: Firebase 콘솔에서 받은 값을 넣으면 실제 공유가 시작됩니다 ===== */
 const FIREBASE_CONFIG = { apiKey:"AIzaSyDHdyKsyGmamGt5-wTC1dMZBI2m2X_pPT0", authDomain:"leaders-app-a7706.firebaseapp.com", projectId:"leaders-app-a7706", storageBucket:"leaders-app-a7706.firebasestorage.app", messagingSenderId:"288939129361", appId:"1:288939129361:web:4c28c6b011bcc34bb58fb0" };
 const TEAM_EMAIL = "team@jojang.example";   // Authentication에 만들 공용 계정
-const VERSION = "v2.2";
+const VERSION = "v2.3";
 </script>
 <script>
 "use strict";
@@ -180,6 +180,7 @@ async function fireStore(){
 async function run(f,ok){try{await f();if(ok)toast(ok);return true}catch(e){console.error(e);toast("저장하지 못했습니다. 다시 시도해 주세요");return false}}
 
 /* ---------- 상태 규칙 ---------- */
+const evList=()=>Object.entries(S.events).filter(([k,e])=>!e.deleted).sort((a,b)=>b[1].at-a[1].at);
 const isT=p=>p.kind==="task";
 const live=()=>S.people.filter(p=>!p.deleted&&p.event===ev&&!isT(p));
 const tasks=()=>S.people.filter(p=>!p.deleted&&p.event===ev&&isT(p));
@@ -217,8 +218,8 @@ function card(p){
   <div class="acts">${a}${B("edit","수정","text edit")}</div></div>`}
 function render(){
   if(!loaded)return;
-  const evs=Object.entries(S.events).sort((a,b)=>b[1].at-a[1].at);
-  if(!S.events[ev])ev=evs[0]?.[0]||"";
+  const evs=evList();
+  if(!S.events[ev]||S.events[ev].deleted)ev=evs[0]?.[0]||"";
   $("#btnSet").textContent=me+" · 설정";
   $("#events").innerHTML=evs.map(([id,e])=>`<button data-ev="${esc(id)}" aria-pressed="${id===ev}">${esc(e.name)}</button>`).join("")+`<button data-ev="+">+ 행사 추가</button>`;
   const L=live(),todo=L.filter(need),T=tasks(),TO=T.filter(p=>!p.done);
@@ -249,7 +250,7 @@ const owners=o=>{const own={"":"정하지 않음"};[...new Set([...S.members,o].
 const logs=p=>`<div class="log">${[...(p.log||[])].sort((a,b)=>b.t-a.t).slice(0,20).map(l=>`<p>${when(l.t)} ${esc(l.w)} · ${esc(l.x)}</p>`).join("")}</div>`;
 const blankT=()=>({kind:"task",event:ev,name:"",owner:"",due:"",done:false,memo:"",deleted:false});
 function taskForm(p,isNew){
-  const evo=Object.fromEntries(Object.entries(S.events).map(([k,e])=>[k,e.name]));
+  const evo=Object.fromEntries(evList().map(([k,e])=>[k,e.name]));
   open(`<form id="tf"><h2>${isNew?"할 일 추가":"할 일 수정"}</h2><label>할 일<input name="name" required maxlength="100" value="${esc(p.name)}" autocomplete="off"></label>
   <div class="two"><label>담당<select name="owner">${opts(owners(p.owner),p.owner)}</select></label><label>마감일<input name="due" type="date" value="${esc(p.due)}"></label></div>
   <label>행사·안건<select name="event">${opts(evo,p.event)}</select></label><label>메모<textarea name="memo" rows="2" maxlength="500">${esc(p.memo)}</textarea></label>
@@ -262,7 +263,7 @@ function taskForm(p,isNew){
     if(ok)close();else b.disabled=false}}
 function personForm(p,isNew){
   const own=owners(p.owner);
-  const evo=Object.fromEntries(Object.entries(S.events).map(([k,e])=>[k,e.name]));
+  const evo=Object.fromEntries(evList().map(([k,e])=>[k,e.name]));
   open(`<form id="pf"><h2>${isNew?"조장 후보 추가":esc(p.name)+" 수정"}</h2>
   <div class="two"><label>이름<input name="name" required maxlength="30" value="${esc(p.name)}" autocomplete="off"></label><label>연락처<input name="phone" type="tel" maxlength="30" value="${esc(p.phone)}" autocomplete="off"></label>
   <label>상태<select name="status">${opts(ST,p.status)}</select></label><label>편성 조<input name="group" maxlength="20" placeholder="예: 3조" value="${esc(p.group)}"></label>
@@ -369,16 +370,20 @@ function eventForm(id){
   $("#x").onclick=close;$("#ef").onsubmit=async e=>{e.preventDefault();const n=e.target.n.value.trim();if(!n)return;const k=id||uid();
     if(await run(()=>store.setEvent(k,{name:n,at:id?S.events[id].at:Date.now()}),"저장했습니다")){ev=k;ls.set("jj_ev",ev);close();render()}}}
 function settings(){
-  const del=S.people.filter(p=>p.deleted);
+  const del=S.people.filter(p=>p.deleted&&!S.events[p.event]?.deleted),evs=evList(),dev=Object.entries(S.events).filter(([k,e])=>e.deleted);
   open(`<h2>설정</h2><div class="li"><span>내 이름: <b>${esc(me)}</b></span><button class="text" data-s="me">바꾸기</button></div>
-  ${ev?`<div class="li"><span>행사: <b>${esc(S.events[ev].name)}</b></span><button class="text" data-s="ev">이름 수정</button></div>`:""}
+  ${evs.length?`<h2 style="margin:22px 0 4px;font-size:16px">행사·안건 ${evs.length}개</h2>${evs.map(([k,e])=>`<div class="li"><span>${esc(e.name)}</span><span style="white-space:nowrap"><button class="text" data-en="${esc(k)}" aria-label="${esc(e.name)} 이름 수정">이름 수정</button><button class="text danger" data-ed="${esc(k)}" aria-label="${esc(e.name)} 삭제">삭제</button></span></div>`).join("")}`:""}
   <h2 style="margin:22px 0 4px;font-size:16px">임원 ${S.members.length}명</h2>${S.members.map(m=>`<div class="li"><span>${esc(m)}</span>${m===me?"":`<button class="text danger" data-m="${esc(m)}">빼기</button>`}</div>`).join("")}
+  ${dev.length?`<h2 style="margin:22px 0 4px;font-size:16px">삭제한 행사</h2>${dev.map(([k,e])=>`<div class="li"><span>${esc(e.name)}</span><button class="text" data-er="${esc(k)}">되돌리기</button></div>`).join("")}`:""}
   ${del.length?`<h2 style="margin:22px 0 4px;font-size:16px">삭제한 항목</h2>${del.map(p=>`<div class="li"><span>${esc(p.name)} <span class="meta">${esc(S.events[p.event]?.name||"")}</span></span><button class="text" data-r="${esc(p.id)}">되돌리기</button></div>`).join("")}`:""}
   <div class="foot" style="margin-top:20px"><button data-s="out">로그아웃</button><button class="main" id="x">닫기</button></div><p class="meta" style="text-align:center">${VERSION}</p>`);
   $("#x").onclick=close;
-  sheet.onclick=async e=>{const b=e.target.closest("[data-s],[data-m],[data-r]");if(!b)return;
+  sheet.onclick=async e=>{const b=e.target.closest("[data-s],[data-m],[data-r],[data-en],[data-ed],[data-er]");if(!b)return;
     if(b.dataset.s==="me"){close();me="";ls.del("jj_me");gate(true)}
-    else if(b.dataset.s==="ev")eventForm(ev);
+    else if(b.dataset.en)eventForm(b.dataset.en);
+    else if(b.dataset.ed){const k=b.dataset.ed,e=S.events[k],x=S.people.filter(p=>!p.deleted&&p.event===k),t=x.filter(isT).length;
+      if(confirm(`“${e.name}” 행사를 삭제할까요?\n할 일 ${t}건과 조장 ${x.length-t}명도 함께 사라집니다.\n설정에서 되돌릴 수 있습니다.`)&&await run(()=>store.setEvent(k,{...e,deleted:true}),"행사를 삭제했습니다"))settings()}
+    else if(b.dataset.er){const k=b.dataset.er;if(await run(()=>store.setEvent(k,{...S.events[k],deleted:false}),"행사를 되돌렸습니다"))settings()}
     else if(b.dataset.s==="out"){close();me="";ls.del("jj_me");await store.logout();loaded=false;gate(false)}
     else if(b.dataset.m){if(confirm(`${b.dataset.m} 님을 임원 목록에서 뺄까요?`)&&await run(()=>store.delMember(b.dataset.m)))settings()}
     else if(b.dataset.r){if(await run(()=>store.update(b.dataset.r,{deleted:false},mk("되돌림")),"되돌렸습니다"))settings()}}}
