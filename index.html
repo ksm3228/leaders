@@ -96,7 +96,7 @@ dialog::backdrop{background:#10201c80}
 </style>
 </head>
 <body>
-<div id="gate" hidden></div>
+<div id="gate"><h1>임원 할 일·조장 현황</h1><p class="meta">불러오는 중입니다…</p></div>
 <div id="app" hidden>
   <header><div class="wrap row"><h1>임원 할 일·조장 현황</h1><button id="btnSet"></button></div></header>
   <div class="demo" id="demo" hidden><div class="wrap">체험 모드입니다. 예시 자료이며 이 기기에서만 보입니다.</div></div>
@@ -114,7 +114,7 @@ dialog::backdrop{background:#10201c80}
 /* ===== 설정: Firebase 콘솔에서 받은 값을 넣으면 실제 공유가 시작됩니다 ===== */
 const FIREBASE_CONFIG = { apiKey:"AIzaSyDHdyKsyGmamGt5-wTC1dMZBI2m2X_pPT0", authDomain:"leaders-app-a7706.firebaseapp.com", projectId:"leaders-app-a7706", storageBucket:"leaders-app-a7706.firebasestorage.app", messagingSenderId:"288939129361", appId:"1:288939129361:web:4c28c6b011bcc34bb58fb0" };
 const TEAM_EMAIL = "team@jojang.example";   // Authentication에 만들 공용 계정
-const VERSION = "v2.1";
+const VERSION = "v2.2";
 </script>
 <script>
 "use strict";
@@ -166,9 +166,10 @@ async function fireStore(){
   const P=db.collection("people"),M=db.doc("settings/main");let un=[];
   return{login:pw=>au.signInWithEmailAndPassword(TEAM_EMAIL,pw),ready:f=>au.onAuthStateChanged(u=>f(!!u)),
     watch(f){un.forEach(x=>x());const d={people:null,events:{},members:[]};let m=false;const go=()=>{if(d.people&&m)f(d)};
-      const bad=e=>{console.error(e);if(au.currentUser)toast("자료를 불러오지 못했습니다. 새로고침해 주세요")};
-      un=[P.onSnapshot(s=>{d.people=s.docs.map(x=>({id:x.id,...x.data()}));go()},bad),
-          M.onSnapshot(s=>{const v=s.data()||{};d.events=v.events||{};d.members=v.members||[];m=true;go()},bad)]},
+      const bad=e=>{console.error(e);if(au.currentUser)trouble(e.code||"")};
+      const O={includeMetadataChanges:true},skip=s=>!loaded&&s.metadata&&s.metadata.fromCache;
+      un=[P.onSnapshot(O,s=>{if(skip(s))return;d.people=s.docs.map(x=>({id:x.id,...x.data()}));go()},bad),
+          M.onSnapshot(O,s=>{if(skip(s))return;const v=s.data()||{};d.events=v.events||{};d.members=v.members||[];m=true;go()},bad)]},
     add:p=>P.add(p),
     update:(id,patch,log)=>P.doc(id).update(log?{...patch,log:F.arrayUnion(log)}:patch),
     setEvent:(id,v)=>M.set({events:{[id]:v}},{merge:true}),
@@ -384,7 +385,18 @@ function settings(){
 dlg.addEventListener("close",()=>{sheet.onclick=null});
 
 /* ---------- 입장 ---------- */
+let bootT;
+function trouble(code){
+  clearTimeout(bootT);if(loaded){toast("연결이 끊겼습니다. 새로고침해 주세요");return}
+  const why=/permission/.test(code)?"자료를 읽을 권한이 없습니다. Firebase의 Firestore Database가 만들어졌는지, 규칙이 게시됐는지 확인해 주세요."
+    :/not-found|precondition/.test(code)?"Firestore Database가 아직 만들어지지 않았습니다. Firebase에서 데이터베이스를 만들어 주세요."
+    :"응답이 오지 않습니다. 인터넷 연결을 확인하고, 광고 차단 프로그램이 있으면 이 사이트에서 꺼 주세요. 처음 설정하는 중이라면 Firestore Database가 만들어졌는지도 확인해 주세요.";
+  const g=$("#gate");$("#app").hidden=true;g.hidden=false;
+  g.innerHTML=`<h1>자료를 불러오지 못했습니다</h1><p role="alert">${why}</p><p class="meta">오류: ${esc(code||"시간 초과")}</p><div class="foot"><button id="gout">로그아웃</button><button class="main" id="gre">다시 시도</button></div>`;
+  $("#gre").onclick=()=>location.reload();$("#gout").onclick=async()=>{try{await store.logout()}catch(e){}location.reload()}}
+function waiting(){const g=$("#gate");$("#app").hidden=true;g.hidden=false;g.innerHTML=`<h1>임원 할 일·조장 현황</h1><p class="meta" role="status">불러오는 중입니다…</p>`;clearTimeout(bootT);bootT=setTimeout(()=>trouble(""),15000)}
 function gate(inside){
+  clearTimeout(bootT);
   const g=$("#gate");$("#app").hidden=true;g.hidden=false;
   if(!inside){g.innerHTML=`<form><h1>임원 할 일·조장 현황</h1><p class="meta">임원 공용 비밀번호를 입력해 주세요.${DEMO?" 체험 모드에서는 아무 글자나 넣으면 됩니다.":""}</p><label>비밀번호<input name="pw" type="password" required autocomplete="current-password"></label><p class="err" role="alert"></p><button class="main" style="width:100%">들어가기</button></form>`;
     g.querySelector("form").onsubmit=async e=>{e.preventDefault();const b=g.querySelector("button"),er=g.querySelector(".err");b.disabled=true;er.textContent="";
@@ -394,8 +406,8 @@ function gate(inside){
   const pick=n=>{me=n;ls.set("jj_me",n);show()};
   g.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>pick(b.dataset.n));
   g.querySelector("form").onsubmit=async e=>{e.preventDefault();const n=e.target.n.value.trim();if(n&&await run(()=>store.addMember(n)))pick(n)}}
-function show(){$("#gate").hidden=true;$("#gate").innerHTML="";$("#app").hidden=false;$("#demo").hidden=!DEMO;render()}
-function enter(){store.watch(d=>{const first=!loaded;S={people:d.people,events:d.events,members:d.members};loaded=true;
+function show(){clearTimeout(bootT);$("#gate").hidden=true;$("#gate").innerHTML="";$("#app").hidden=false;$("#demo").hidden=!DEMO;render()}
+function enter(){waiting();store.watch(d=>{const first=!loaded;S={people:d.people,events:d.events,members:d.members};loaded=true;
   if(first){me?show():gate(true)}else if(!me){if(!$("#gate form")?.n?.value)gate(true)}else render()})}
 
 $("#events").onclick=e=>{const b=e.target.closest("[data-ev]");if(!b)return;if(b.dataset.ev==="+")return eventForm();ev=b.dataset.ev;ls.set("jj_ev",ev);render()};
@@ -421,8 +433,8 @@ const needEv=f=>()=>ev?f():(toast("먼저 행사를 추가해 주세요"),eventF
 $("#btnAdd").onclick=needEv(()=>tab==="do"?taskForm(blankT(),true):personForm(blank(),true));
 $("#btnPaste").onclick=needEv(pasteForm);
 $("#btnSet").onclick=settings;
-(async()=>{try{store=DEMO?demoStore():await fireStore();store.ready(ok=>ok?enter():(loaded=false,gate(false)))}
-  catch(e){console.error(e);$("#gate").hidden=false;$("#gate").innerHTML=`<h1>연결하지 못했습니다</h1><p>인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>`}})();
+(async()=>{waiting();try{store=DEMO?demoStore():await fireStore();store.ready(ok=>ok?enter():(loaded=false,gate(false)))}
+  catch(e){clearTimeout(bootT);console.error(e);$("#gate").hidden=false;$("#gate").innerHTML=`<h1>연결하지 못했습니다</h1><p>인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>`}})();
 </script>
 </body>
 </html>
