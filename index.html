@@ -74,6 +74,11 @@ section h2 span{color:var(--sub);font-weight:400;font-size:14px}
 .tick[aria-checked=mixed] i{border-color:#b27a0c;background:linear-gradient(90deg,#d99a1c 50%,#fff 50%)}
 .tick[aria-checked=true] i{background:var(--main);border-color:var(--main)}
 details{margin-top:18px}summary{color:var(--sub);padding:8px 0;cursor:pointer}
+.memopad{background:#fff;border:1px solid var(--line);border-radius:12px;margin-top:14px;padding:10px}
+.memopad textarea{border:0;padding:2px 4px;min-height:52px;max-height:40vh;resize:none;display:block}
+.memopad .foot{margin-top:6px;justify-content:flex-end}
+.memopad .foot button{font-size:15px}
+.memopad button:disabled{opacity:.45;cursor:default}
 .empty{text-align:center;color:var(--sub);padding:44px 12px}
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fffffff2;border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
 .bar .wrap{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -105,6 +110,7 @@ dialog::backdrop{background:#10201c80}
   <header><div class="wrap row"><h1>임원 할 일·조장 현황</h1><button id="btnSet"></button></div></header>
   <div class="demo" id="demo" hidden><div class="wrap">체험 모드입니다. 예시 자료이며 이 기기에서만 보입니다.</div></div>
   <div class="wrap">
+    <div class="memopad"><textarea id="pad" rows="2" maxlength="5000" placeholder="메모장 (이 기기에만 저장됩니다)" aria-label="메모장"></textarea><div class="foot"><button id="padClear">지우기</button><button class="main" id="padCopy" style="flex:none">복사하기</button></div></div>
     <div class="events" id="events"></div>
     <div class="tabs" role="tablist"><button role="tab" data-tab="do"></button><button role="tab" data-tab="all"></button></div>
   </div>
@@ -118,7 +124,7 @@ dialog::backdrop{background:#10201c80}
 /* ===== 설정: Firebase 콘솔에서 받은 값을 넣으면 실제 공유가 시작됩니다 ===== */
 const FIREBASE_CONFIG = { apiKey:"AIzaSyDHdyKsyGmamGt5-wTC1dMZBI2m2X_pPT0", authDomain:"leaders-app-a7706.firebaseapp.com", projectId:"leaders-app-a7706", storageBucket:"leaders-app-a7706.firebasestorage.app", messagingSenderId:"288939129361", appId:"1:288939129361:web:4c28c6b011bcc34bb58fb0" };
 const TEAM_EMAIL = "team@jojang.example";   // Authentication에 만들 공용 계정
-const VERSION = "v2.4";
+const VERSION = "v2.5";
 </script>
 <script>
 "use strict";
@@ -415,9 +421,18 @@ function gate(inside){
   const pick=n=>{me=n;ls.set("jj_me",n);show()};
   g.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>pick(b.dataset.n));
   g.querySelector("form").onsubmit=async e=>{e.preventDefault();const n=e.target.n.value.trim();if(n&&await run(()=>store.addMember(n)))pick(n)}}
-function show(){clearTimeout(bootT);$("#gate").hidden=true;$("#gate").innerHTML="";$("#app").hidden=false;$("#demo").hidden=!DEMO;render()}
+function show(){clearTimeout(bootT);$("#gate").hidden=true;$("#gate").innerHTML="";$("#app").hidden=false;padFit();$("#demo").hidden=!DEMO;render()}
 function enter(){waiting();store.watch(d=>{const first=!loaded;S={people:d.people,events:d.events,members:d.members};loaded=true;
   if(first){me?show():gate(true)}else if(!me){if(!$("#gate form")?.n?.value)gate(true)}else render()})}
+
+/* ---------- 메모장 ---------- */
+const pad=$("#pad");pad.value=ls.get("jj_pad")||"";
+function padFit(){pad.style.height="auto";pad.style.height=pad.scrollHeight+"px";$("#padCopy").disabled=$("#padClear").disabled=!pad.value}
+pad.oninput=()=>{ls.set("jj_pad",pad.value);padFit()};
+$("#padCopy").onclick=async()=>{let ok=false;
+  try{await navigator.clipboard.writeText(pad.value);ok=true}catch(e){pad.focus();pad.setSelectionRange(0,pad.value.length);try{ok=document.execCommand("copy")}catch(x){}}
+  toast(ok?"복사했습니다":"복사하지 못했습니다. 글을 길게 눌러 복사해 주세요")};
+$("#padClear").onclick=()=>{if(confirm("메모를 모두 지울까요?")){pad.value="";ls.del("jj_pad");padFit()}};
 
 $("#events").onclick=e=>{const b=e.target.closest("[data-ev]");if(!b)return;if(b.dataset.ev==="+")return eventForm();ev=b.dataset.ev;ls.set("jj_ev",ev);render()};
 document.querySelector(".tabs").onclick=e=>{const b=e.target.closest("[data-tab]");if(b){tab=b.dataset.tab;$("#view").innerHTML="";render()}};
