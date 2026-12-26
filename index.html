@@ -27,7 +27,8 @@ label>input,label>select,label>textarea{display:block;margin-top:4px;font-size:1
 header{background:var(--main);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 0 12px}
 header .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 h1{font-size:19px;margin:0}
-header button{background:none;border-color:#ffffff66;color:#fff;font-size:14px;padding:6px 12px}
+#hv{font-size:13px;font-weight:400;opacity:.85;white-space:nowrap}
+header button{white-space:nowrap;background:none;border-color:#ffffff66;color:#fff;font-size:14px;padding:6px 12px}
 .demo{background:#fbeecb;color:#6b4500;font-size:14px;padding:8px 0}
 .events{display:flex;gap:8px;overflow-x:auto;padding:14px 0 10px}
 .events button{white-space:nowrap;flex:none;border-radius:22px}
@@ -121,7 +122,7 @@ dialog::backdrop{background:#10201c80}
 <body>
 <div id="gate"><h1>임원 할 일·조장 현황</h1><p class="meta">불러오는 중입니다…</p></div>
 <div id="app" hidden>
-  <header><div class="wrap row"><h1>임원 할 일·조장 현황</h1><button id="btnSet"></button></div></header>
+  <header><div class="wrap row"><h1>임원 할 일·조장 현황 <span id="hv"></span></h1><button id="btnSet"></button></div></header>
   <div class="demo" id="demo" hidden><div class="wrap">체험 모드입니다. 예시 자료이며 이 기기에서만 보입니다.</div></div>
   <div class="wrap">
     <div class="memopad"><textarea id="pad" rows="2" maxlength="5000" placeholder="메모장 (이 기기에만 저장됩니다)" aria-label="메모장"></textarea><div class="foot"><button id="padClear">지우기</button><button class="main" id="padCopy" style="flex:none">복사하기</button></div></div>
@@ -138,7 +139,7 @@ dialog::backdrop{background:#10201c80}
 /* ===== 설정: Firebase 콘솔에서 받은 값을 넣으면 실제 공유가 시작됩니다 ===== */
 const FIREBASE_CONFIG = { apiKey:"AIzaSyDHdyKsyGmamGt5-wTC1dMZBI2m2X_pPT0", authDomain:"leaders-app-a7706.firebaseapp.com", projectId:"leaders-app-a7706", storageBucket:"leaders-app-a7706.firebasestorage.app", messagingSenderId:"288939129361", appId:"1:288939129361:web:4c28c6b011bcc34bb58fb0" };
 const TEAM_EMAIL = "team@jojang.example";   // Authentication에 만들 공용 계정
-const VERSION = "v3.4";
+const VERSION = "v3.5";
 </script>
 <script>
 "use strict";
@@ -450,6 +451,7 @@ function show(){clearTimeout(bootT);$("#gate").hidden=true;$("#gate").innerHTML=
 function enter(){waiting();store.watch(d=>{const first=!loaded;S={people:d.people,events:d.events,members:d.members};loaded=true;
   if(first){me?show():gate(true)}else if(!me){if(!$("#gate form")?.n?.value)gate(true)}else render()})}
 
+$("#hv").textContent=VERSION;
 /* ---------- 메모장 ---------- */
 const pad=$("#pad");pad.value=ls.get("jj_pad")||"";
 function padFit(){pad.style.height="auto";pad.style.height=pad.scrollHeight+"px";$("#padCopy").disabled=$("#padClear").disabled=!pad.value}
