@@ -68,7 +68,9 @@ section h2 span{color:var(--sub);font-weight:400;font-size:14px}
 .note.full{grid-column:1/-1}
 .nm small.addn{color:var(--main)}
 .okb{color:var(--sub)}.okb[aria-pressed=true]{background:var(--confirmed-b);border-color:#9fd3b1;color:var(--confirmed);font-weight:600}
-.r.t.off .nm{text-decoration:none}
+.r.t.off{background:#d9e1de;border-bottom-color:#c3cecb}
+.r.t.off .nm,.r.t.off .nm small{text-decoration:none;color:#465551}
+.r.t.off .note{background:#e9eeec}
 .ntb{color:var(--sub)}.ntb[aria-pressed=true]{background:var(--contacting-b);border-color:#a9c6e8;color:var(--contacting);font-weight:600}
 button.kt{background:#fbe44d;border-color:#e3cb2c;color:#3a2f00}
 .part[aria-pressed=true]{background:var(--hold-b);border-color:#e2c777;color:var(--hold);font-weight:600}
@@ -135,7 +137,7 @@ dialog::backdrop{background:#10201c80}
 /* ===== 설정: Firebase 콘솔에서 받은 값을 넣으면 실제 공유가 시작됩니다 ===== */
 const FIREBASE_CONFIG = { apiKey:"AIzaSyDHdyKsyGmamGt5-wTC1dMZBI2m2X_pPT0", authDomain:"leaders-app-a7706.firebaseapp.com", projectId:"leaders-app-a7706", storageBucket:"leaders-app-a7706.firebasestorage.app", messagingSenderId:"288939129361", appId:"1:288939129361:web:4c28c6b011bcc34bb58fb0" };
 const TEAM_EMAIL = "team@jojang.example";   // Authentication에 만들 공용 계정
-const VERSION = "v3.2";
+const VERSION = "v3.3";
 </script>
 <script>
 "use strict";
