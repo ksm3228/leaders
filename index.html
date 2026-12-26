@@ -60,6 +60,9 @@ section h2 span{color:var(--sub);font-weight:400;font-size:14px}
 .r.t{grid-template-columns:44px minmax(0,1fr) auto;padding-left:0}
 .nm small{display:block;font-size:13px;color:var(--sub)}
 .part{font-size:13px;padding:0 11px;border-radius:22px;color:var(--sub);white-space:nowrap}
+.rb{display:flex;gap:5px}
+.rb button{font-size:13px;padding:0 9px;border-radius:22px;white-space:nowrap}
+button.kt{background:#fbe44d;border-color:#e3cb2c;color:#3a2f00}
 .part[aria-pressed=true]{background:var(--hold-b);border-color:#e2c777;color:var(--hold);font-weight:600}
 .r.h{min-height:32px;font-size:13px;color:var(--sub);background:#f6f8f7;cursor:default}
 .r>button.nm{border:0;background:none;padding:8px 0;text-align:left;border-radius:4px;min-width:0;line-height:1.35}
@@ -124,7 +127,7 @@ dialog::backdrop{background:#10201c80}
 /* ===== 설정: Firebase 콘솔에서 받은 값을 넣으면 실제 공유가 시작됩니다 ===== */
 const FIREBASE_CONFIG = { apiKey:"AIzaSyDHdyKsyGmamGt5-wTC1dMZBI2m2X_pPT0", authDomain:"leaders-app-a7706.firebaseapp.com", projectId:"leaders-app-a7706", storageBucket:"leaders-app-a7706.firebasestorage.app", messagingSenderId:"288939129361", appId:"1:288939129361:web:4c28c6b011bcc34bb58fb0" };
 const TEAM_EMAIL = "team@jojang.example";   // Authentication에 만들 공용 계정
-const VERSION = "v2.5";
+const VERSION = "v2.6";
 </script>
 <script>
 "use strict";
@@ -136,7 +139,7 @@ const DEC={"":"아직 결정 안 함",disband:"조 해산",replace:"조 유지, 
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 let S={people:[],events:{},members:[]},me=ls.get("jj_me")||"",ev=ls.get("jj_ev")||"",tab="do",filter="",q="",store,loaded=false;
 
-function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2400)}
+function toast(t){const e=$("#toast"),d=$("#dlg");(d.open?d:document.body).append(e);e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2400)}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const digits=s=>String(s||"").replace(/\D/g,"");
 function fmtPhone(s){const d=digits(s);if(/^01\d{9}$/.test(d))return d.replace(/(\d{3})(\d{4})(\d{4})/,"$1-$2-$3");if(/^01\d{8}$/.test(d))return d.replace(/(\d{3})(\d{3})(\d{4})/,"$1-$2-$3");return String(s||"").trim()}
@@ -208,8 +211,17 @@ function blank(){return{event:ev,name:"",phone:"",status:"todo",group:"",owner:"
 
 /* ---------- 화면 ---------- */
 const pillText=p=>p.status==="confirmed"&&p.joined?"합류":ST[p.status];
+const sendBtns=p=>`<button class="kt" data-act="kakao" data-id="${esc(p.id)}" aria-label="${esc(p.name)} 카톡 보내기">카톡</button>${digits(p.phone)?`<button data-act="sms" data-id="${esc(p.id)}" aria-label="${esc(p.name)} 문자 보내기">문자</button>`:""}`;
+function msgFor(p){const t=$("#pad").value.trim();if(t)return t;
+  const m=isT(p)?(p.name.match(/^[\d\s.\-]*([가-힣]{3})(?:\s*님)?$/)||[])[1]:p.name;return (m&&(!isT(p)||SUR.includes(m[0]))?m+"님, ":"")+"안녕하세요."}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){
+  const a=document.createElement("textarea");a.value=t;a.style.cssText="position:fixed;opacity:0";(dlg.open?dlg:document.body).append(a);a.select();let ok=false;try{ok=document.execCommand("copy")}catch(x){}a.remove();return ok}}
+async function kakao(p){const text=msgFor(p),phone=/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.maxTouchPoints>1;
+  if(phone&&navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==="AbortError")return}}
+  toast(await copyText(text)?"문구를 복사했습니다. 카톡에 붙여넣어 주세요":"문구를 복사하지 못했습니다")}
+function sms(p){location.href="sms:"+digits(p.phone)+(/Android/.test(navigator.userAgent)?"?":"&")+"body="+encodeURIComponent(msgFor(p))}
 const lrow=p=>`<div class="r l ${p.status==="cancel"?"off":""}" data-act="open" data-id="${esc(p.id)}"><span class="g">${esc(p.group)||"–"}</span><button class="nm">${esc(p.name)}</button>${p.phone?`<a href="tel:${digits(p.phone)}">${esc(p.phone)}</a>`:"<span></span>"}<span class="pill ${esc(p.status)}">${pillText(p)}</span></div>`;
-const trow=p=>{const late=!p.done&&p.due&&p.due<iso(new Date());return `<div class="r t ${p.done?"off":""}" data-act="open" data-id="${esc(p.id)}"><button class="tick" role="checkbox" aria-checked="${p.done?"true":p.part?"mixed":"false"}" aria-label="${esc(p.name)} 완료" data-act="done" data-id="${esc(p.id)}"><i>${p.done?"✓":""}</i></button><button class="nm">${esc(p.name)}${p.owner||p.due?`<small class="${late?"late":""}">${[esc(p.owner),dueText(p.due)].filter(Boolean).join(" · ")}</small>`:""}</button>${p.done?"":`<button class="part" aria-pressed="${!!p.part}" data-act="part" data-id="${esc(p.id)}">일부 체크</button>`}</div>`};
+const trow=p=>{const late=!p.done&&p.due&&p.due<iso(new Date());return `<div class="r t ${p.done?"off":""}" data-act="open" data-id="${esc(p.id)}"><button class="tick" role="checkbox" aria-checked="${p.done?"true":p.part?"mixed":"false"}" aria-label="${esc(p.name)} 완료" data-act="done" data-id="${esc(p.id)}"><i>${p.done?"✓":""}</i></button><button class="nm">${esc(p.name)}${p.owner||p.due?`<small class="${late?"late":""}">${[esc(p.owner),dueText(p.due)].filter(Boolean).join(" · ")}</small>`:""}</button>${p.done?"":`<span class="rb"><button class="part" aria-pressed="${!!p.part}" data-act="part" data-id="${esc(p.id)}">일부 체크</button>${sendBtns(p)}</span>`}</div>`};
 const nrow=p=>`<div class="r t" style="padding-left:12px;grid-template-columns:minmax(0,1fr) auto" data-act="open" data-id="${esc(p.id)}"><button class="nm"><b>${esc(p.name)}</b>${p.group?" "+esc(p.group):""} ${NT[need(p)]}</button><span class="sub">${[esc(p.owner),ago(p.statusAt)].filter(Boolean).join(" · ")}</span></div>`;
 function detail(p){open(`<h2>${NT[need(p)]||"조장 정보"}</h2>${card(p)}<div class="foot"><button id="x" style="flex:1">닫기</button></div>`);$("#x").onclick=close;
   sheet.onclick=async e=>{const b=e.target.closest("[data-act]");if(b&&await act(b))close()}}
@@ -225,7 +237,7 @@ function card(p){
   const m=[p.owner&&"담당 "+esc(p.owner),n&&ago(p.statusAt),p.status==="cancel"&&p.disband&&DEC[p.disband]].filter(Boolean).join(" · ");
   return `<div class="card"><div class="top"><div class="name">${esc(p.name)}${p.group?`<small>${esc(p.group)}</small>`:""}</div><span class="pill ${esc(p.status)}">${label}</span></div>
   <div class="meta">${p.phone?`<a href="tel:${digits(p.phone)}">${esc(p.phone)}</a>${m?" · ":""}`:""}${m}</div>${p.memo?`<div class="memo">${esc(p.memo)}</div>`:""}
-  <div class="acts">${a}${B("edit","수정","text edit")}</div></div>`}
+  <div class="acts">${a}${sendBtns(p)}${B("edit","수정","text edit")}</div></div>`}
 function render(){
   if(!loaded)return;
   const evs=evList();
@@ -258,16 +270,16 @@ dlg.addEventListener("click",e=>{if(e.target===dlg&&!sheet.querySelector("form,.
 
 const owners=o=>{const own={"":"정하지 않음"};[...new Set([...S.members,o].filter(Boolean))].forEach(m=>own[m]=m);return own};
 const logs=p=>`<div class="log">${[...(p.log||[])].sort((a,b)=>b.t-a.t).slice(0,20).map(l=>`<p>${when(l.t)} ${esc(l.w)} · ${esc(l.x)}</p>`).join("")}</div>`;
-const blankT=()=>({kind:"task",event:ev,name:"",owner:"",due:"",done:false,memo:"",deleted:false});
+const blankT=()=>({kind:"task",event:ev,name:"",phone:"",owner:"",due:"",done:false,memo:"",deleted:false});
 function taskForm(p,isNew){
   const evo=Object.fromEntries(evList().map(([k,e])=>[k,e.name]));
   open(`<form id="tf"><h2>${isNew?"할 일 추가":"할 일 수정"}</h2><label>할 일<input name="name" required maxlength="100" value="${esc(p.name)}" autocomplete="off"></label>
   <div class="two"><label>담당<select name="owner">${opts(owners(p.owner),p.owner)}</select></label><label>마감일<input name="due" type="date" value="${esc(p.due)}"></label></div>
-  <label>행사·안건<select name="event">${opts(evo,p.event)}</select></label><label>메모<textarea name="memo" rows="2" maxlength="500">${esc(p.memo)}</textarea></label>
+  <div class="two"><label>연락처<input name="phone" type="tel" maxlength="30" value="${esc(p.phone)}" autocomplete="off"></label><label>행사·안건<select name="event">${opts(evo,p.event)}</select></label></div><label>메모<textarea name="memo" rows="2" maxlength="500">${esc(p.memo)}</textarea></label>
   <div class="foot">${isNew?"":`<button type="button" class="danger" id="del">삭제</button>`}<button type="button" id="x">닫기</button><button class="main">저장</button></div>${isNew?"":logs(p)}</form>`);
   const f=$("#tf");$("#x").onclick=close;
   if(!isNew)$("#del").onclick=async()=>{if(confirm("이 할 일을 삭제할까요?\n설정에서 되돌릴 수 있습니다.")&&await run(()=>store.update(p.id,{deleted:true},mk("삭제")),"삭제했습니다"))close()};
-  f.onsubmit=async e=>{e.preventDefault();const n={};for(const k of ["name","owner","due","event","memo"])n[k]=f.elements[k].value.trim();if(!n.name)return;
+  f.onsubmit=async e=>{e.preventDefault();const n={};for(const k of ["name","owner","due","event","memo"])n[k]=f.elements[k].value.trim();n.phone=fmtPhone(f.elements.phone.value);if(!n.name)return;
     const b=f.querySelector(".main");b.disabled=true;const patch=Object.fromEntries(Object.entries(n).filter(([k,v])=>v!==(p[k]||"")));
     const ok=isNew?await run(()=>store.add({...p,...n,createdAt:Date.now(),log:[mk("등록")]}),"추가했습니다"):Object.keys(patch).length?await run(()=>store.update(p.id,patch,mk("수정")),"저장했습니다"):true;
     if(ok)close();else b.disabled=false}}
@@ -397,7 +409,7 @@ function settings(){
     else if(b.dataset.s==="out"){close();me="";ls.del("jj_me");await store.logout();loaded=false;gate(false)}
     else if(b.dataset.m){if(confirm(`${b.dataset.m} 님을 임원 목록에서 뺄까요?`)&&await run(()=>store.delMember(b.dataset.m)))settings()}
     else if(b.dataset.r){if(await run(()=>store.update(b.dataset.r,{deleted:false},mk("되돌림")),"되돌렸습니다"))settings()}}}
-dlg.addEventListener("close",()=>{sheet.onclick=null});
+dlg.addEventListener("close",()=>{document.body.append($("#toast"));sheet.onclick=null});
 
 /* ---------- 입장 ---------- */
 let bootT;
@@ -440,6 +452,8 @@ $("#view").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;r
 async function act(b){
   const p=S.people.find(x=>x.id===b.dataset.id),a=b.dataset.act;if(!p)return false;
   if(a==="open"){isT(p)?taskForm(p,false):detail(p);return false}
+  if(a==="kakao"){kakao(p);return false}
+  if(a==="sms"){sms(p);return false}
   if(a==="edit"){personForm(p,false);return false}
   if(a==="new"){personForm({...blank(),group:p.group,replaces:p.id},true);return false}
   if(a==="cancel"&&!confirm(`${p.name} 님을 취소로 바꿀까요?`))return false;
