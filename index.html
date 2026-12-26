@@ -58,6 +58,9 @@ section h2 span{color:var(--sub);font-weight:400;font-size:14px}
 .r:last-child{border-bottom:0}
 .r.l{grid-template-columns:36px minmax(0,1fr) auto 58px}
 .r.t{grid-template-columns:44px minmax(0,1fr) auto;padding-left:0}
+.nm small{display:block;font-size:13px;color:var(--sub)}
+.part{font-size:13px;padding:0 11px;border-radius:22px;color:var(--sub);white-space:nowrap}
+.part[aria-pressed=true]{background:var(--hold-b);border-color:#e2c777;color:var(--hold);font-weight:600}
 .r.h{min-height:32px;font-size:13px;color:var(--sub);background:#f6f8f7;cursor:default}
 .r>button.nm{border:0;background:none;padding:8px 0;text-align:left;border-radius:4px;min-width:0;line-height:1.35}
 .r .g,.r .sub{font-size:14px;color:var(--sub);white-space:nowrap}
@@ -68,6 +71,7 @@ section h2 span{color:var(--sub);font-weight:400;font-size:14px}
 .late{color:var(--cancel)!important;font-weight:600}
 .tick{border:0!important;background:none!important;padding:0;width:44px;height:44px;display:grid;place-items:center}
 .tick i{width:22px;height:22px;border:2px solid #8b9b96;border-radius:50%;display:grid;place-items:center;font:700 13px/1 sans-serif;color:#fff}
+.tick[aria-checked=mixed] i{border-color:#b27a0c;background:linear-gradient(90deg,#d99a1c 50%,#fff 50%)}
 .tick[aria-checked=true] i{background:var(--main);border-color:var(--main)}
 details{margin-top:18px}summary{color:var(--sub);padding:8px 0;cursor:pointer}
 .empty{text-align:center;color:var(--sub);padding:44px 12px}
@@ -114,7 +118,7 @@ dialog::backdrop{background:#10201c80}
 /* ===== 설정: Firebase 콘솔에서 받은 값을 넣으면 실제 공유가 시작됩니다 ===== */
 const FIREBASE_CONFIG = { apiKey:"AIzaSyDHdyKsyGmamGt5-wTC1dMZBI2m2X_pPT0", authDomain:"leaders-app-a7706.firebaseapp.com", projectId:"leaders-app-a7706", storageBucket:"leaders-app-a7706.firebasestorage.app", messagingSenderId:"288939129361", appId:"1:288939129361:web:4c28c6b011bcc34bb58fb0" };
 const TEAM_EMAIL = "team@jojang.example";   // Authentication에 만들 공용 계정
-const VERSION = "v2.3";
+const VERSION = "v2.4";
 </script>
 <script>
 "use strict";
@@ -199,7 +203,7 @@ function blank(){return{event:ev,name:"",phone:"",status:"todo",group:"",owner:"
 /* ---------- 화면 ---------- */
 const pillText=p=>p.status==="confirmed"&&p.joined?"합류":ST[p.status];
 const lrow=p=>`<div class="r l ${p.status==="cancel"?"off":""}" data-act="open" data-id="${esc(p.id)}"><span class="g">${esc(p.group)||"–"}</span><button class="nm">${esc(p.name)}</button>${p.phone?`<a href="tel:${digits(p.phone)}">${esc(p.phone)}</a>`:"<span></span>"}<span class="pill ${esc(p.status)}">${pillText(p)}</span></div>`;
-const trow=p=>{const late=!p.done&&p.due&&p.due<iso(new Date());return `<div class="r t ${p.done?"off":""}" data-act="open" data-id="${esc(p.id)}"><button class="tick" role="checkbox" aria-checked="${!!p.done}" aria-label="${esc(p.name)} 완료" data-act="done" data-id="${esc(p.id)}"><i>${p.done?"✓":""}</i></button><button class="nm">${esc(p.name)}</button><span class="sub ${late?"late":""}">${[esc(p.owner),dueText(p.due)].filter(Boolean).join(" · ")}</span></div>`};
+const trow=p=>{const late=!p.done&&p.due&&p.due<iso(new Date());return `<div class="r t ${p.done?"off":""}" data-act="open" data-id="${esc(p.id)}"><button class="tick" role="checkbox" aria-checked="${p.done?"true":p.part?"mixed":"false"}" aria-label="${esc(p.name)} 완료" data-act="done" data-id="${esc(p.id)}"><i>${p.done?"✓":""}</i></button><button class="nm">${esc(p.name)}${p.owner||p.due?`<small class="${late?"late":""}">${[esc(p.owner),dueText(p.due)].filter(Boolean).join(" · ")}</small>`:""}</button>${p.done?"":`<button class="part" aria-pressed="${!!p.part}" data-act="part" data-id="${esc(p.id)}">일부 체크</button>`}</div>`};
 const nrow=p=>`<div class="r t" style="padding-left:12px;grid-template-columns:minmax(0,1fr) auto" data-act="open" data-id="${esc(p.id)}"><button class="nm"><b>${esc(p.name)}</b>${p.group?" "+esc(p.group):""} ${NT[need(p)]}</button><span class="sub">${[esc(p.owner),ago(p.statusAt)].filter(Boolean).join(" · ")}</span></div>`;
 function detail(p){open(`<h2>${NT[need(p)]||"조장 정보"}</h2>${card(p)}<div class="foot"><button id="x" style="flex:1">닫기</button></div>`);$("#x").onclick=close;
   sheet.onclick=async e=>{const b=e.target.closest("[data-act]");if(b&&await act(b))close()}}
@@ -230,7 +234,7 @@ function render(){
   if(tab==="do"){
     const a=TO.sort((x,y)=>(x.due||"9").localeCompare(y.due||"9")||x.createdAt-y.createdAt),b=todo.sort((x,y)=>ORD.indexOf(need(x))-ORD.indexOf(need(y))||(x.statusAt||0)-(y.statusAt||0)),c=T.filter(p=>p.done).sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
     const op=v.querySelector("details")?.open;
-    v.innerHTML=(a.length?`<section><h2>일반 할 일 <span>${a.length}건</span></h2><div class="list">${a.map(trow).join("")}</div></section>`:"")+(b.length?`<section><h2>조장 섭외 <span>${b.length}건</span></h2><div class="list">${b.map(nrow).join("")}</div></section>`:"")
+    v.innerHTML=(a.length?`<section><h2>일반 할 일 <span>${a.length}건${a.some(p=>p.part)?` (일부 체크 ${a.filter(p=>p.part).length}건)`:""}</span></h2><div class="list">${a.map(trow).join("")}</div></section>`:"")+(b.length?`<section><h2>조장 섭외 <span>${b.length}건</span></h2><div class="list">${b.map(nrow).join("")}</div></section>`:"")
       +(!a.length&&!b.length?`<div class="empty">${L.length||T.length?"남은 할 일이 없습니다.":"아직 등록된 내용이 없습니다.<br>아래 버튼으로 추가해 주세요."}</div>`:"")+(c.length?`<details ${op?"open":""}><summary>완료한 일 ${c.length}건</summary><div class="list">${c.map(trow).join("")}</div></details>`:"");
   }else{
     if(!$("#q"))v.innerHTML=`<input id="q" type="search" placeholder="이름, 조, 연락처 검색" aria-label="검색"><div class="filters"></div><div id="list"></div>`;
@@ -426,6 +430,7 @@ async function act(b){
   if(a==="cancel"&&!confirm(`${p.name} 님을 취소로 바꿀까요?`))return false;
   b.disabled=true;let ok;
   if(a==="done")ok=await run(()=>store.update(p.id,{done:!p.done,doneAt:p.done?0:Date.now()},mk(p.done?"완료 취소":"완료")),p.done?"다시 할 일로 옮겼습니다":"완료했습니다");
+  else if(a==="part"){ok=await run(()=>store.update(p.id,{part:!p.part},mk(p.part?"일부 체크 해제":"일부 체크")),p.part?"일부 체크를 풀었습니다":"일부 체크했습니다")}
   else if(a==="join")ok=await run(()=>store.update(p.id,{joined:true},mk("합류 완료")),`${p.name}: 합류 완료`);
   else if(a.startsWith("d:")){const d=a.slice(2);ok=await run(()=>store.update(p.id,{disband:d},mk(DEC[d])),DEC[d])}
   else ok=await setStatus(p,a);
