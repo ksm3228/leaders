@@ -67,6 +67,9 @@ section h2 span{color:var(--sub);font-weight:400;font-size:14px}
 .note{grid-column:2/-1;margin:-2px 0 9px;padding:6px 10px;background:#f3f6f5;border-left:3px solid #9dbfb7;border-radius:0 8px 8px 0;font-size:14.5px;line-height:1.45;white-space:pre-wrap;min-width:0}
 .note small{display:block;font-size:12px;color:var(--sub);margin-top:2px}
 .note+.note{margin-top:-5px}
+.note.kid{margin-left:18px;border-left-color:#c9d8d4;font-size:14px}
+.note .subn{color:var(--main);display:inline-block;padding:3px 8px 3px 0}
+.note small span+.subn{margin-left:8px}
 .note.full{grid-column:1/-1}
 .nm small.addn{color:var(--main);width:fit-content;white-space:nowrap;padding:2px 10px 2px 0}
 @media(max-width:419px){.r.t .nm{font-size:14px;letter-spacing:-.5px}.r.off .tick{width:28px}.r.t.off{grid-template-columns:28px minmax(0,1fr) auto;column-gap:3px;padding-right:4px}}
@@ -142,7 +145,7 @@ dialog::backdrop{background:#10201c80}
 /* ===== 설정: Firebase 콘솔에서 받은 값을 넣으면 실제 공유가 시작됩니다 ===== */
 const FIREBASE_CONFIG = { apiKey:"AIzaSyDHdyKsyGmamGt5-wTC1dMZBI2m2X_pPT0", authDomain:"leaders-app-a7706.firebaseapp.com", projectId:"leaders-app-a7706", storageBucket:"leaders-app-a7706.firebasestorage.app", messagingSenderId:"288939129361", appId:"1:288939129361:web:4c28c6b011bcc34bb58fb0" };
 const TEAM_EMAIL = "team@jojang.example";   // Authentication에 만들 공용 계정
-const VERSION = "v4.1";
+const VERSION = "v4.2";
 </script>
 <script>
 "use strict";
@@ -243,22 +246,27 @@ function lists(){const T=tasks();return{
   b:live().filter(need).sort((x,y)=>ORD.indexOf(need(x))-ORD.indexOf(need(y))||(x.statusAt||0)-(y.statusAt||0)),
   c:T.filter(p=>p.done).sort((x,y)=>(y.doneAt||0)-(x.doneAt||0))}}
 function listText(){const {a,b,c}=lists();
-  const memo=p=>memos(p).map(n=>"\n"+n.x.split("\n").map((l,i)=>(i?"    ":"  → ")+l.trim()).join("\n")).join("");
+  const memo=p=>memos(p).map(n=>"\n"+n.x.split("\n").map((l,i)=>(n.sub?i?"      ":"    - ":i?"    ":"  → ")+l.trim()).join("\n")).join("");
   const t=(p,i)=>`${i+1}. ${p.name}${memo(p)}`,n=S.events[ev].name;
   const l=(p,i)=>`${i+1}. ${p.name}${p.group?" "+p.group:""}: ${NT[need(p)]}${memo(p)}`;
   const sec=(h,x,f)=>x.length?`■ ${h} ${x.length}건\n${x.map(f).join("\n")}`:"";
   return [`[${n}${/조장/.test(n)?"":" 조장확인"}]`,sec("진행중",a.filter(p=>memos(p).length),t),sec("미응답",a.filter(p=>!memos(p).length),t),sec("조장 섭외",b,l),sec("확인 완료",c,t)].filter(Boolean).join("\n\n")}
-const memos=p=>[...(p.memo?[{id:"memo",x:p.memo}]:[]),...Object.entries(p.notes||{}).filter(([k,n])=>n.x).map(([id,n])=>({id,...n})).sort((a,b)=>a.t-b.t)];
-const noteHtml=(p,c="")=>memos(p).map(n=>`<div class="note ${c}" data-act="note" data-id="${esc(p.id)}" data-n="${esc(n.id)}">${esc(n.x)}${n.t?`<small>${when(n.t)} ${esc(n.w)}</small>`:""}</div>`).join("");
+function memos(p){const all=[...(p.memo?[{id:"memo",x:p.memo}]:[]),...Object.entries(p.notes||{}).filter(([k,n])=>n.x).map(([id,n])=>({id,...n})).sort((a,b)=>a.t-b.t)];
+  const ids=new Set(all.map(n=>n.id)),sub=n=>n.p&&ids.has(n.p);
+  return all.filter(n=>!sub(n)).flatMap(n=>[{...n,sub:false},...all.filter(c=>c.p===n.id).map(c=>({...c,sub:true}))])}
+const noteHtml=(p,c="")=>memos(p).map(n=>{const at=`data-id="${esc(p.id)}" data-n="${esc(n.id)}"`;
+  return `<div class="note ${c} ${n.sub?"kid":""}" data-act="note" ${at}>${esc(n.x)}${n.t||!n.sub?`<small>${n.t?`<span>${when(n.t)} ${esc(n.w)}</span>`:""}${n.sub?"":`<span class="subn" role="button" tabindex="0" data-act="sub" ${at}>↳ 서브 메모</span>`}</small>`:""}</div>`}).join("");
 const addNote=p=>`<small class="addn" data-act="note" data-id="${esc(p.id)}">+ 메모</small>`;
-function noteForm(p,id){const o=id?memos(p).find(n=>n.id===id):null;
-  open(`<form id="nf"><h2>${esc(p.name)} ${o?"메모 수정":"메모 추가"}</h2><textarea name="memo" rows="7" maxlength="2000" required aria-label="메모">${esc(o?o.x:"")}</textarea>
+function noteForm(p,id,par){const M=memos(p),o=id?M.find(n=>n.id===id):null,up=par?M.find(n=>n.id===par):null,kids=o?M.filter(n=>n.p===o.id):[],nm=up||(o&&o.sub)?"서브 메모":"메모";
+  open(`<form id="nf"><h2>${esc(p.name)} ${nm} ${o?"수정":"추가"}</h2>${up?`<div class="note" style="margin-bottom:12px;max-height:22vh;overflow:auto">${esc(up.x)}</div>`:""}<textarea name="memo" rows="7" maxlength="2000" required aria-label="메모">${esc(o?o.x:"")}</textarea>
   <div class="foot" style="margin-top:12px">${o?`<button type="button" class="danger" id="del">삭제</button>`:""}<button type="button" id="x">닫기</button><button class="main">저장</button></div></form>`);
   const f=$("#nf"),m=f.elements.memo;$("#x").onclick=close;m.focus();m.setSelectionRange(m.value.length,m.value.length);
-  const put=(x,l,ok)=>run(()=>store.update(p.id,o&&o.id==="memo"?{memo:x}:{["notes."+(o?o.id:uid())]:{t:o?o.t:Date.now(),w:o?o.w:me,x}},mk(l)),ok);
-  if(o)$("#del").onclick=async()=>{if(confirm("이 메모를 삭제할까요? 되돌릴 수 없습니다.")&&await put("","메모 삭제","메모를 삭제했습니다"))close()};
+  const put=(x,l,ok)=>run(()=>store.update(p.id,o&&o.id==="memo"?{memo:x}:{["notes."+(o?o.id:uid())]:{t:o?o.t:Date.now(),w:o?o.w:me,x,...(up?{p:up.id}:o&&o.p?{p:o.p}:{})}},mk(l)),ok);
+  if(o)$("#del").onclick=async()=>{if(!confirm(`이 메모${kids.length?`와 서브 메모 ${kids.length}개`:""}를 삭제할까요? 되돌릴 수 없습니다.`))return;
+    const patch={};for(const n of [o,...kids])if(n.id==="memo")patch.memo="";else patch["notes."+n.id]={t:n.t,w:n.w,x:""};
+    if(await run(()=>store.update(p.id,patch,mk(nm+" 삭제")),"메모를 삭제했습니다"))close()};
   f.onsubmit=async e=>{e.preventDefault();const x=m.value.trim();if(!x)return;const b=f.querySelector(".main");b.disabled=true;
-    if((o&&o.x===x)||await put(x,o?"메모 수정":"메모 추가",o?"메모를 고쳤습니다":"메모를 추가했습니다"))close();else b.disabled=false}}
+    if((o&&o.x===x)||await put(x,nm+(o?" 수정":" 추가"),o?"메모를 고쳤습니다":"메모를 추가했습니다"))close();else b.disabled=false}}
 const lrow=p=>`<div class="r l ${p.status==="cancel"?"off":""}" data-act="open" data-id="${esc(p.id)}"><span class="g">${esc(p.group)||"–"}</span><button class="nm">${esc(p.name)}</button>${p.phone?`<a href="tel:${digits(p.phone)}">${esc(p.phone)}</a>`:"<span></span>"}<span class="pill ${esc(p.status)}">${pillText(p)}</span></div>`;
 const trow=p=>{const late=!p.done&&p.due&&p.due<iso(new Date());return `<div class="r t ${p.done?"off":""}" data-act="open" data-id="${esc(p.id)}"><button class="tick" role="checkbox" aria-checked="${!!p.done}" aria-label="${esc(p.name)} 완료" data-act="done" data-id="${esc(p.id)}"><i>${p.done?"✓":""}</i></button><button class="nm">${esc(p.name)}${p.owner||p.due?`<small class="${late?"late":""}">${[esc(p.owner),dueText(p.due)].filter(Boolean).join(" · ")}</small>`:""}${addNote(p)}</button><span class="rb"><span>${chk(p,"okb","done","done","확인<br>완료","확인 완료")}${chk(p,"ntb","notified","notify","단톡<br>공지","단톡방 공지 완료")}</span><span>${sendBtns(p,chk(p,"snt","sent","sent","카톡<br>발송함","카톡 발송함"))}${chk(p,"snt","smsSent","smsSent","문자<br>발송함","문자 발송함")}</span></span>${noteHtml(p)}</div>`};
 const nrow=p=>`<div class="r t" style="padding-left:12px;grid-template-columns:minmax(0,1fr) auto" data-act="open" data-id="${esc(p.id)}"><button class="nm"><b>${esc(p.name)}</b>${p.group?" "+esc(p.group):""} ${NT[need(p)]}${addNote(p)}</button><span class="sub">${[esc(p.owner),ago(p.statusAt)].filter(Boolean).join(" · ")}</span>${noteHtml(p,"full")}</div>`;
@@ -492,6 +500,7 @@ $("#view").addEventListener("input",e=>{if(e.target.id==="q"){q=e.target.value;r
 async function act(b){
   const p=S.people.find(x=>x.id===b.dataset.id),a=b.dataset.act;if(!p)return false;
   if(a==="note"){noteForm(p,b.dataset.n);return false}
+  if(a==="sub"){noteForm(p,null,b.dataset.n);return false}
   if(a==="open"){isT(p)?taskForm(p,false):detail(p);return false}
   if(a==="kakao"){kakao(p);return false}
   if(a==="sms"){sms(p);return false}
