@@ -71,6 +71,7 @@ section h2 span{color:var(--sub);font-weight:400;font-size:14px}
 #view{position:relative}
 .share+section h2,.share+details summary{padding-right:92px}
 .share{position:absolute;right:16px;top:-8px;z-index:1;min-height:36px;padding:4px 12px;font-size:14px;font-weight:600;border-radius:10px}
+textarea[name=memo]{min-height:190px;max-height:52vh;line-height:1.5;resize:vertical}
 .okb{color:var(--sub)}.okb[aria-pressed=true]{background:var(--confirmed-b);border-color:#9fd3b1;color:var(--confirmed);font-weight:600}
 .r.t.off{background:#d9e1de;border-bottom-color:#c3cecb}
 .r.t.off .nm,.r.t.off .nm small{text-decoration:none;color:#465551}
@@ -139,7 +140,7 @@ dialog::backdrop{background:#10201c80}
 /* ===== 설정: Firebase 콘솔에서 받은 값을 넣으면 실제 공유가 시작됩니다 ===== */
 const FIREBASE_CONFIG = { apiKey:"AIzaSyDHdyKsyGmamGt5-wTC1dMZBI2m2X_pPT0", authDomain:"leaders-app-a7706.firebaseapp.com", projectId:"leaders-app-a7706", storageBucket:"leaders-app-a7706.firebasestorage.app", messagingSenderId:"288939129361", appId:"1:288939129361:web:4c28c6b011bcc34bb58fb0" };
 const TEAM_EMAIL = "team@jojang.example";   // Authentication에 만들 공용 계정
-const VERSION = "v3.9";
+const VERSION = "v4.0";
 </script>
 <script>
 "use strict";
@@ -289,7 +290,7 @@ function render(){
   }}
 const opts=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${esc(t)}</option>`).join("");
 const dlg=$("#dlg"),sheet=$("#sheet");
-function open(h){sheet.onclick=null;sheet.innerHTML=h;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+function open(h){sheet.onclick=null;sheet.innerHTML=h;if(!dlg.open)dlg.showModal();dlg.scrollTop=0;const m=sheet.querySelector("[name=memo]");if(m){const fit=()=>{const y=dlg.scrollTop;m.style.height="auto";m.style.height=m.scrollHeight+2+"px";dlg.scrollTop=y};m.addEventListener("input",fit);fit()}}
 const close=()=>dlg.close();
 dlg.addEventListener("click",e=>{if(e.target===dlg&&!sheet.querySelector("form,.prow,textarea"))close()});
 
@@ -300,7 +301,7 @@ function taskForm(p,isNew){
   const evo=Object.fromEntries(evList().map(([k,e])=>[k,e.name]));
   open(`<form id="tf"><h2>${isNew?"할 일 추가":"할 일 수정"}</h2><label>할 일<input name="name" required maxlength="100" value="${esc(p.name)}" autocomplete="off"></label>
   <div class="two"><label>담당<select name="owner">${opts(owners(p.owner),p.owner)}</select></label><label>마감일<input name="due" type="date" value="${esc(p.due)}"></label></div>
-  <div class="two"><label>연락처<input name="phone" type="tel" maxlength="30" value="${esc(p.phone)}" autocomplete="off"></label><label>행사·안건<select name="event">${opts(evo,p.event)}</select></label></div><label>참고사항<textarea name="memo" rows="3" maxlength="500">${esc(p.memo)}</textarea></label>
+  <div class="two"><label>연락처<input name="phone" type="tel" maxlength="30" value="${esc(p.phone)}" autocomplete="off"></label><label>행사·안건<select name="event">${opts(evo,p.event)}</select></label></div><label>참고사항<textarea name="memo" rows="7" maxlength="2000">${esc(p.memo)}</textarea></label>
   <div class="foot">${isNew?"":`<button type="button" class="danger" id="del">삭제</button>`}<button type="button" id="x">닫기</button><button class="main">저장</button></div>${isNew?"":logs(p)}</form>`);
   const f=$("#tf");$("#x").onclick=close;
   if(!isNew)$("#del").onclick=async()=>{if(confirm("이 할 일을 삭제할까요?\n설정에서 되돌릴 수 있습니다.")&&await run(()=>store.update(p.id,{deleted:true},mk("삭제")),"삭제했습니다"))close()};
@@ -317,7 +318,7 @@ function personForm(p,isNew){
   <label>컨택 담당<select name="owner">${opts(own,p.owner)}</select></label><label>행사·안건<select name="event">${opts(evo,p.event)}</select></label></div>
   <label class="check" id="fj"><input type="checkbox" name="joined" ${p.joined?"checked":""}> 조장으로 합류 완료</label>
   <label id="fd">편성된 조를 어떻게 할까요?<select name="disband">${opts(DEC,p.disband)}</select></label>
-  <label>참고사항<textarea name="memo" rows="3" maxlength="500">${esc(p.memo)}</textarea></label>
+  <label>참고사항<textarea name="memo" rows="7" maxlength="2000">${esc(p.memo)}</textarea></label>
   <div class="foot">${isNew?"":`<button type="button" class="danger" id="del">삭제</button>`}<button type="button" id="x">닫기</button><button class="main">저장</button></div>
   ${isNew?"":`<div class="log">${[...(p.log||[])].sort((a,b)=>b.t-a.t).slice(0,20).map(l=>`<p>${when(l.t)} ${esc(l.w)} · ${esc(l.x)}</p>`).join("")}</div>`}</form>`);
   const f=$("#pf"),sync=()=>{$("#fj").hidden=f.status.value!=="confirmed";$("#fd").hidden=f.status.value!=="cancel"};sync();f.status.onchange=sync;
